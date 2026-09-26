@@ -8,6 +8,11 @@ Its [wiki](https://github.com/farajzadeh/jalali/wiki) is the blow-by-blow: the
 definition of done, the real driver log with timestamps, and an honest page on
 what went wrong. Worth reading for the parts that are not the happy path.
 
+It was built with exactly the playbook on
+[Autonomous Builds](Autonomous-Builds): one goal, a builder and a reviewer as
+two `@labels` on one project, and the cx-driver agent nudging whichever was
+ready.
+
 ## What it produced
 
 12 commits, ~270 tests, an API with OpenAPI docs, an RTL React UI with Persian
@@ -17,6 +22,11 @@ hours of wall clock, 25 nudges, three human interventions.
 ## What the pairing caught
 
 The case for two sessions rather than one is here, not in the throughput.
+
+**Verification the builder would not have thought to do.** The reviewer
+cross-checked 400 years of dates against ICU before the first endpoint
+existed, and unpacked a browser into `/tmp`, without root, to test keyboard
+navigation for real rather than by reading the code.
 
 **A holiday cache handed out by reference.** One handler calling `.sort()` on
 what it got back would have mutated the cache in place, poisoning every later
@@ -60,3 +70,5 @@ The lunar holiday data still rests mostly on two agreeing **predictive**
 calendars rather than sighting reports, and the list of occasions itself was
 never verified as complete. It says so, in the data and the README, rather than
 implying more confidence than it has.
+
+Related: [Autonomous Builds](Autonomous-Builds) · [Pitfalls](Pitfalls)

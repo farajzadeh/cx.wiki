@@ -4,11 +4,21 @@ Everything here bit somebody.
 
 ## The trust prompt eats unattended sessions
 
-First run in any directory, Claude asks whether you trust the folder and
-blocks. Detached, nothing answers, no transcript is ever written, and
-`cx peek` says `fresh` forever. Pre-trust the path — see
-[Autonomous Builds](Autonomous-Builds). `--dangerously-skip-permissions` does
-**not** cover it.
+First run in any directory, Claude asks whether you trust the folder, with
+"No, exit" selected, and waits. Detached, nothing answers and no transcript
+is ever written. `cx peek` shows `starting` (or `fresh`, for a session started
+with `--no-hooks`) for as long as you let it. Answer it once with
+`cx open <target>`, or pre-trust the path — see
+[Autonomous Builds](Autonomous-Builds#1-a-project-and-one-step-everybody-misses).
+`--dangerously-skip-permissions` does **not** cover it, and every new worktree
+is a new path that asks again.
+
+## `cx nudge --force` on a `starting` session ends it
+
+cx refuses to nudge a `starting` session for a reason: the Enter that submits
+your prompt answers the trust prompt, and the selected answer is "No, exit".
+`--force` overrides the refusal and does exactly that. Answer the prompt by
+attaching instead.
 
 ## A permission mode is mandatory, and the loud one is not the default answer
 
@@ -76,3 +86,6 @@ while 23 of 37 values were wrong, because both descended from the same source.
 Exploratory work, anything where being wrong is expensive, and anything that
 needs taste more than correctness. A reviewer can verify keyboard navigation;
 it cannot verify that a layout is beautiful.
+
+Related: [Session States](Session-States) · [Autonomous Builds](Autonomous-Builds) ·
+[TROUBLESHOOTING](https://github.com/farajzadeh/cx/blob/main/docs/TROUBLESHOOTING.md)

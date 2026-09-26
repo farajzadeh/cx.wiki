@@ -1,7 +1,8 @@
 # Autonomous Builds
 
-Start to finish. Every command here is one that runs; `test/doc-audit.sh` in
-the repo executes them against a real server on every docs change.
+Start to finish: two sessions building one project unattended, with a driver
+moving them towards a written definition of done. The concepts are on
+[Driving Sessions](Driving-Sessions); this is the order to do things in.
 
 ## 1. A project, and one step everybody misses
 
@@ -9,17 +10,29 @@ the repo executes them against a real server on every docs change.
 cx new web1:api
 ```
 
-**Pre-trust the directory, or your unattended session will hang forever.**
+**Answer the trust prompt, or your unattended session will never start.**
 
 The first time Claude Code runs anywhere new it asks *"Do you trust the files
-in this folder?"* and blocks. Detached, nobody answers, so it waits — silently,
-without ever writing a transcript. `cx peek` will report `fresh` for as long as
-you let it, which is true and useless.
+in this folder?"* — with "No, exit" selected — and waits. Detached, nobody
+answers. `cx peek` shows the session as `starting`, and `cx nudge` refuses to
+type into it, because the Enter that submits a prompt would pick "No, exit"
+and end the session.
 
-The answer is recorded per absolute path in `~/.claude.json`:
+The simplest fix is to answer it once, by hand, before you walk away:
 
 ```sh
-python3 - <<'PY'
+cx open web1:api          # answer "Yes, proceed", then Ctrl-b d
+```
+
+The answer is remembered per absolute path, so every later session in that
+directory — `@build`, `@review`, any other label — starts straight away. A
+worktree is a different path and asks again.
+
+To do it without attaching, pre-trust the path **on the server** (where
+Claude runs) in `~/.claude.json`:
+
+```sh
+python3 - <<'EOF'
 import json, os, tempfile, shutil
 p = os.path.expanduser("~/.claude.json")
 d = json.load(open(p))
@@ -28,26 +41,31 @@ d.setdefault("projects", {}).setdefault(key, {})["hasTrustDialogAccepted"] = Tru
 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p))
 with os.fdopen(fd, "w") as f: json.dump(d, f)
 shutil.move(tmp, p)                            # atomic; never edit in place
-PY
+EOF
 ```
 
-Run it **on the server**, since that is where Claude runs. `--dangerously-skip-permissions`
-does *not* cover this — the trust prompt is separate from the permission
-system and is only skipped automatically in `-p` mode, which is not what cx
-launches.
+`--dangerously-skip-permissions` does *not* cover this — the trust prompt is
+separate from the permission system and is only skipped automatically in `-p`
+mode, which is not what cx launches.
 
 This is an observed layout rather than a documented API. If it breaks, the
-symptom is a session stuck on `fresh` — visible, not silent.
+symptom is a session stuck on `starting` — visible, not silent. (A session
+started with `--no-hooks` cannot be told apart from one that is waiting, and
+shows `fresh` instead.)
 
 ## 2. Write the definition of done
 
 This is the whole input. Everything downstream is mechanical.
 
 ```sh
-cx goal new ship --member api@build --member api@review <<'EOF'
+cx goal --host web1 new ship --member api@build --member api@review <<'EOF'
 ...prose...
 EOF
 ```
+
+`--host` names the server that holds the goal; bare members like `api@build`
+are on that server. With a single server, or `CX_DEFAULT_HOST` or
+`CX_GOAL_HOST` set, it can be left out.
 
 On **stdin**, never as an argument: a definition of done is prose with
 backticks, quotes and `$(...)` in it, and this way nothing on either side of
@@ -77,15 +95,18 @@ cx open -d --permission-mode acceptEdits web1:api@build
 cx open -d --permission-mode acceptEdits web1:api@review
 ```
 
-`-d` starts and returns instead of taking your terminal.
+`-d` starts and returns instead of taking your terminal. Returned is not
+ready: `cx peek` should show both as `fresh` within a few seconds. `starting`
+means the trust prompt from step 1 is still waiting.
 
 **A permission mode is not optional here.** A session in default mode stops
 before its first file write, and detached that means it hangs invisibly.
 
 | mode | what it does |
 |---|---|
-| `acceptEdits` | writes freely, still asks for risky commands — **start here** |
+| `acceptEdits` | applies edits, still asks before running commands — **start here** |
 | `plan` | plans, changes nothing |
+| `auto`, `manual`, `dontAsk` | passed to Claude Code as they are |
 | `bypassPermissions` | asks nothing (`--dangerously-skip-permissions` is the loud spelling) |
 
 `acceptEdits` removes the actual blocker. Reach for `bypassPermissions` only
@@ -130,9 +151,9 @@ cx driver > ~/.claude/agents/cx-driver.md
 Then ask Claude Code to drive your cx goals, or `/loop 5m drive my cx goals`.
 
 Each pass: re-read the goal (**every** pass — it can change under you), read
-`cx peek --json --tail 8`, judge against the definition of done, nudge whichever
-member is ready, record it with `cx goal log`. Sleep ~120s between passes;
-these sessions do real work that takes minutes.
+`cx peek --goal ship --json --tail 8`, judge against the definition of done,
+nudge whichever member is ready, record it with `cx goal log`. Sleep ~120s
+between passes; these sessions do real work that takes minutes.
 
 **A pass where both are `working` and nothing is sent is a complete,
 successful pass.**
@@ -140,6 +161,21 @@ successful pass.**
 Never `--force`. A declined nudge is the system saying the session is not
 ready. Never answer a permission prompt — a `blocked` session is waiting on a
 decision that is yours.
+
+### Or let the goal drive itself
+
+Instead of a driver loop on your machine, the server can run one driver pass
+whenever a member finishes a turn:
+
+```sh
+cx goal on-stop ship --max 6
+```
+
+Each pass is a `claude -p` run on the server, so it spends tokens — capped at
+`--max` an hour, one at a time, stopped by `cx goal pause`. It needs
+`cx provision` to have copied the driver to the server and members started
+with cx's hooks (the default). See
+[Driving Sessions](Driving-Sessions#goals-that-drive-themselves).
 
 ## 6. Verify it yourself
 
@@ -157,9 +193,9 @@ cx goal done ship
 
 ```sh
 cx goal pause ship       # the driver stops; nothing is killed
-cx goal dod ship <<'EOF' # change the target; the old text is kept
+cx goal dod ship < new-dod.md   # change the target; the old text is kept
 cx nudge web1:api@build "stop what you are doing and ..." --force
 cx goal show ship --json | jq -r '.log[] | "\(.at) \(.event) \(.text)"'
 ```
 
-Next: [Session States](Session-States) · [Pitfalls](Pitfalls)
+Next: [Session States](Session-States) · [Driving Sessions](Driving-Sessions) · [Pitfalls](Pitfalls)
