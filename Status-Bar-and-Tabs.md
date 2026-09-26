@@ -6,6 +6,8 @@ status bar, a tab per session with its state as an icon, a key that jumps to
 the one that needs you, a bar on the server's side once you are attached, and
 a hook that tells you when you are not looking at all.
 
+![cx tabs: a tab per session, its state in the title, and prefix j to the blocked one](https://raw.githubusercontent.com/farajzadeh/cx/main/docs/media/tabs.gif)
+
 ## cx bar
 
 ```sh
